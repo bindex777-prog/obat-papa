@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ObatSync Papa - Pro</title>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#2563eb">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ObatSync">
+    
+    <!-- Ikon Medis dengan penanda versi (?v=99) untuk memaksa HP membuang cache lama -->
+    <link rel="icon" type="image/png" href="https://img.icons8.com/fluency/512/pill.png?v=99">
+    <link rel="apple-touch-icon" href="https://img.icons8.com/fluency/512/pill.png?v=99">
+    
+    <!-- MANIFEST BARU: Menggunakan ID 'obatsync-v99' untuk memaksa Android mengganti logo Gemini -->
+    <link rel="manifest" href="data:application/manifest+json,{'id':'obatsync-v99','name':'ObatSync Papa','short_name':'ObatSync','start_url':'.','display':'standalone','background_color':'#ffffff','theme_color':'#2563eb','icons':[{'src':'https://img.icons8.com/fluency/512/pill.png?v=99','sizes':'512x512','type':'image/png','purpose':'any maskable'}]}">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = { darkMode: 'class' }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .loader { border: 3px solid #f3f3f3; border-top: 3px solid #3b82f6; border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; display: inline-block; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 min-h-screen">
+
+    <div class="w-full max-w-2xl mx-auto">
+        <div class="flex justify-between items-center mb-6">
+            <h1 class="text-3xl font-extrabold dark:text-white">Obat<span class="text-blue-600">Sync</span></h1>
+            <button id="theme-toggle" class="p-2 bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800">
+                <span class="dark:hidden">🌙</span><span class="hidden dark:inline">☀️</span>
+            </button>
+        </div>
+
+        <!-- Status Koneksi -->
+        <div id="status-container" class="flex justify-center mb-4">
+            <div class="inline-flex items-center gap-2 bg-white dark:bg-slate-900 px-4 py-1 rounded-full shadow-sm border border-slate-200 dark:border-slate-800">
+                <div id="status-dot" class="w-2 h-2 rounded-full bg-amber-400"></div>
+                <span id="status-text" class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Menghubungkan...</span>
+            </div>
+        </div>
+
+        <!-- Form Update -->
+        <div class="bg-white dark:bg-slate-900 rounded-[2rem] p-6 shadow-xl border border-white dark:border-slate-800">
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-[10px] font-black text-slate-400 mb-2 uppercase">Pilih Obat</label>
+                    <select id="obat-select" class="w-full p-4 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl font-bold">
+                        <option value="">-- Memuat Nama Obat... --</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-2xl text-center">
+                        <span class="text-[9px] text-blue-500 font-bold uppercase">Aturan</span>
+                        <p id="info-aturan" class="font-bold text-sm">-</p>
+                    </div>
+                    <div class="p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl text-center">
+                        <span class="text-[9px] text-slate-400 font-bold uppercase">Stok</span>
+                        <p id="info-sisa" class="font-bold text-2xl">0</p>
+                    </div>
+                </div>
+
+                <div class="pt-2">
+                    <label class="block text-[10px] font-black text-center text-blue-500 mb-2 uppercase">Masukkan Sisa Baru</label>
+                    <input type="number" id="input-sisa" placeholder="0" class="w-full p-4 border-2 border-slate-100 dark:border-slate-700 rounded-2xl text-center text-3xl font-black bg-slate-50 dark:bg-slate-800 text-blue-600">
+                </div>
+                
+                <button id="btn-update" onclick="submitData()" class="w-full bg-blue-600 text-white font-black py-4 rounded-2xl shadow-lg active:scale-95 transition-all text-lg">
+                    SIMPAN PERUBAHAN
+                </button>
+            </div>
+        </div>
+
+        <!-- Tabel Daftar -->
+        <div class="mt-6 bg-white dark:bg-slate-900 rounded-[2rem] overflow-hidden shadow-md border border-slate-100 dark:border-slate-800 mb-10">
+            <div class="p-4 bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center px-6">
+                <h3 class="font-black text-[10px] uppercase">Daftar Lengkap</h3>
+                <button onclick="fetchData()" class="text-blue-600 text-xs font-bold">Refresh</button>
+            </div>
+            <div class="max-h-80 overflow-y-auto">
+                <table class="w-full text-left">
+                    <tbody id="table-body" class="divide-y divide-slate-50 dark:divide-slate-800"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // URL Server dari Google Apps Script Anda
+        const URL_SERVER = "https://script.google.com/macros/s/AKfycbz2Z-URs0jfqirGc3S9UpgOPzmfthbqtBRLvo07K9Vkpk_NasSQU7frwD_gtIpWEh3N/exec";
+        let medicines = [];
+
+        async function fetchData() {
+            setStatus("Memuat Data...", "waiting");
+            const cb = 'callback_' + Math.floor(Math.random() * 1000000);
+            window[cb] = function(data) {
+                if (data.error) {
+                    alert("Error: " + data.error);
+                } else {
+                    medicines = data;
+                    renderUI();
+                    setStatus("Terhubung", "success");
+                }
+                const scriptNode = document.getElementById(cb);
+                if (scriptNode) scriptNode.remove();
+                delete window[cb];
+            };
+            const s = document.createElement('script');
+            s.id = cb;
+            s.src = `${URL_SERVER}?callback=${cb}&t=${Date.now()}`;
+            document.body.appendChild(s);
+        }
+
+        function renderUI() {
+            const select = document.getElementById('obat-select');
+            const table = document.getElementById('table-body');
+            const currentVal = select.value;
+
+            select.innerHTML = '<option value="">-- Pilih Nama Obat --</option>';
+            medicines.forEach(m => {
+                const opt = document.createElement('option');
+                opt.value = m.nama; opt.textContent = m.nama;
+                select.appendChild(opt);
+            });
+            if(currentVal) select.value = currentVal;
+
+            table.innerHTML = medicines.map(m => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer" onclick="pilihObat('${m.nama}')">
+                    <td class="px-6 py-4">
+                        <div class="text-sm font-bold text-slate-800 dark:text-slate-200">${m.nama}</div>
+                        <div class="text-[10px] text-slate-400 uppercase">${m.aturan}</div>
+                    </td>
+                    <td class="px-6 py-4 text-right">
+                        <span class="bg-blue-100 text-blue-600 px-2 py-1 rounded-lg text-xs font-black">${m.sisa}</span>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function pilihObat(nama) {
+            const select = document.getElementById('obat-select');
+            select.value = nama;
+            select.dispatchEvent(new Event('change'));
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        document.getElementById('obat-select').addEventListener('change', (e) => {
+            const med = medicines.find(m => m.nama === e.target.value);
+            document.getElementById('info-aturan').innerText = med ? med.aturan : '-';
+            document.getElementById('info-sisa').innerText = med ? med.sisa : '0';
+        });
+
+        function setStatus(msg, type) {
+            document.getElementById('status-text').innerText = msg;
+            document.getElementById('status-dot').className = `w-2 h-2 rounded-full ${type==='success'?'bg-emerald-500':'bg-amber-400 animate-pulse'}`;
+        }
+
+        async function submitData() {
+            const nama = document.getElementById('obat-select').value;
+            const sisa = document.getElementById('input-sisa').value;
+            if(!nama || sisa==="") return;
+            const btn = document.getElementById('btn-update');
+            btn.disabled = true; btn.innerHTML = '<span class="loader"></span>';
+            try {
+                await fetch(URL_SERVER, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ nama, sisa }) });
+                document.getElementById('input-sisa').value = "";
+                setTimeout(fetchData, 1000);
+            } catch(e) {
+                alert("Gagal menyimpan data.");
+            } finally {
+                btn.disabled = false; btn.innerText = "SIMPAN PERUBAHAN";
+            }
+        }
+
+        document.getElementById('theme-toggle').onclick = () => {
+            document.documentElement.classList.toggle('dark');
+        };
+
+        window.onload = fetchData;
+    </script>
+</body>
+</html>
